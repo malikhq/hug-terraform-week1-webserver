@@ -94,30 +94,30 @@ Never commit AWS keys, Terraform state, or secrets. Use least-privilege IAM perm
 
 ### VPC
 
-**Showing:** The VPC created by Terraform in the AWS console.
+The VPC created by Terraform in the AWS console.
 
 ![Created VPC](images/vpc.png)
 
 ### EC2 Instance
 
-**Showing:** The Amazon Linux EC2 instance running the web server.
+The Amazon Linux EC2 instance running the web server.
 
 ![EC2 instance](images/instance.png)
 
 ### Inbound Rules
 
-**Showing:** Security group rules allowing the configured inbound ports.
+Security group rules allowing the configured inbound ports.
 
 ![Inbound security rules](images/inbound-rule.png)
 
 ### Outbound Rules
 
-**Showing:** The security group outbound rule allowing internet access.
+The security group outbound rule allowing internet access.
 
 ![Outbound security rules](images/outbound-rule.png)
 
 ### Web Page
 
-**Showing:** The Nginx web page displayed in a browser after deployment.
+The Nginx web page displayed in a browser after deployment.
 
 ![Deployed web page](images/webpage.png)
