@@ -1,155 +1,123 @@
-# HUG Lagos/Ibadan Terraform Challenge — Week 1
-## Project 1: Deploy a Basic Web Server on AWS
+# HUG Terraform Week 1 — AWS Web Server
 
-This project provisions a simple Nginx web server on AWS using modular Terraform.
-It was built for the **HashiCorp User Group (HUG) Lagos/Ibadan Terraform Challenge**.
+This Terraform project creates a VPC, public subnet, security group, and Amazon Linux 2 EC2 instance running Nginx.
 
-**Author:** Abdulmalik Ibikunle
+## Table of Contents
 
----
+- [Architecture](#architecture)
+- [Prerequisites](#prerequisites)
+- [Deploy](#deploy)
+- [Destroy Resources](#destroy-resources)
+- [Configuration](#configuration)
+- [Troubleshooting](#troubleshooting)
+- [Security](#security)
+- [Screenshots](#screenshots)
 
-## What gets provisioned
+## Architecture
 
-| Resource | Module |
-|---|---|
-| Custom VPC | `modules/vpc` |
-| Public Subnet | `modules/vpc` |
-| Internet Gateway | `modules/vpc` |
-| Route Table + Route + Association | `modules/vpc` |
-| Security Group (SSH 22, HTTP 80) | `modules/security` |
-| EC2 Instance (Amazon Linux 2023) | `modules/compute` |
-
-The EC2 instance boots with a `user_data` script that installs and starts Nginx,
-then serves a small HTML page showing my name and the challenge title.
-
-## Project structure
-
+```mermaid
+flowchart LR
+  Internet --> IGW[Internet Gateway] --> Subnet[Public Subnet] --> EC2[EC2 + Nginx]
+  SG[Security Group] --> EC2
 ```
-hug-terraform-challenge/
-├── main.tf                      # Root module — wires the child modules together
-├── variables.tf                 # Root input variables
-├── outputs.tf                   # Root outputs (public IP, URL, etc.)
-├── providers.tf                 # AWS provider + required_providers
-├── terraform.tfvars.example     # Sample variable values — copy to terraform.tfvars
-├── scripts/
-│   └── user_data.sh.tpl         # Bootstrap script (installs Nginx, writes index.html)
-└── modules/
-    ├── vpc/                     # VPC, subnet, IGW, route table
-    ├── security/                # Security group (22, 80)
-    └── compute/                 # EC2 instance + AMI lookup
-```
+
+The EC2 startup script installs Nginx and creates a page showing the project name and full name.
 
 ## Prerequisites
 
-- An AWS account with programmatic access (Access Key ID + Secret Access Key)
-- [Terraform](https://developer.hashicorp.com/terraform/downloads) >= 1.5.0
-- AWS CLI configured (`aws configure`) or environment variables set:
-  ```bash
-  export AWS_ACCESS_KEY_ID="your-access-key"
-  export AWS_SECRET_ACCESS_KEY="your-secret-key"
-  export AWS_DEFAULT_REGION="eu-west-1"
-  ```
-- (Optional) An existing EC2 key pair if you want SSH access to the instance
+- AWS account, AWS CLI, and Terraform 1.5+
+- Existing S3 bucket: `hug-terraform-bucket` in `us-east-1`
 
-## Deployment steps
+> **Note:** The bucket stores Terraform state and must exist before initialization.
 
-1. **Clone the repo**
-   ```bash
-   git clone https://github.com/malikhq/hug-terraform-challenge.git
-   cd hug-terraform-challenge
-   ```
+## Deploy
 
-2. **Set your variables**
-   ```bash
-   cp terraform.tfvars.example terraform.tfvars
-   ```
-   Edit `terraform.tfvars` and set your own `full_name`, `aws_region`,
-   `availability_zone`, and (recommended) restrict `allowed_ssh_cidr` to your
-   own IP instead of `0.0.0.0/0`.
+Run from `infrastructure/bootstrap`:
 
-3. **Initialize Terraform** (downloads the AWS provider and wires up the modules)
-   ```bash
-   terraform init
-   ```
+```powershell
+aws configure
+aws sts get-caller-identity
+terraform init
+terraform validate
+terraform plan
+terraform apply --auto-approve
+```
 
-4. **Review the plan**
-   ```bash
-   terraform plan
-   ```
 
-5. **Apply**
-   ```bash
-   terraform apply
-   ```
-   Type `yes` when prompted.
+Wait a few minutes for Nginx to install, then open the URL in a browser.
 
-6. **Grab the output**
-   Terraform will print the instance's public IP and a ready-to-click URL, e.g.:
-   ```
-   web_url = "http://54.x.x.x"
-   ```
-   Open that URL in your browser — you should see the web page with your name
-   and "HUG Lagos/Ibadan Terraform Challenge".
+## Destroy Resources
 
-   It can take 30–60 seconds after `apply` finishes for `user_data` to install
-   and start Nginx, so give it a moment before refreshing.
+When you are finished testing, run this command from `infrastructure/bootstrap`:
 
-7. **Tear down** (avoid ongoing AWS charges)
-   ```bash
-   terraform destroy
-   ```
+```powershell
+terraform destroy --auto-approve
+```
 
-## Notes on design decisions
+This removes the EC2 instance, security group, subnet, VPC, and other resources created by this project.
 
-- **Amazon Linux 2023** is used as the base AMI (looked up dynamically via
-  `data "aws_ami"`, so it always resolves to the latest AL2023 image in the
-  chosen region) — it ships with `dnf` and is a supported, minimal, well
-  patched image for a lightweight web server.
-- The `user_data` script is templated (`templatefile`) so the instance's
-  `full_name` and `project_name` are injected from Terraform variables rather
-  than hardcoded into the script.
-- Resources are split into three modules (`vpc`, `security`, `compute`) to
-  keep networking, access control, and compute concerns independent and
-  reusable — this mirrors how I'd structure infra for a real workload rather
-  than a single flat `main.tf`.
-- `allowed_ssh_cidr` defaults to `0.0.0.0/0` for challenge convenience but
-  should be locked down to a specific IP/32 in any real deployment.
+> **Warning:** Destroy permanently removes the deployed resources. Run `terraform plan -destroy` first if you want to review what will be deleted.
 
-## Deliverables checklist
+## Configuration
 
-- [x] Terraform code (this repo)
-- [x] README with deployment instructions
-- [ ] Screenshot of the webpage — add to `screenshots/webpage.png` after `terraform apply`
-- [ ] Screenshot of the AWS Console showing the running instance — add to `screenshots/console.png`
-- [ ] LinkedIn post tagging HUG Lagos and HUG Ibadan (draft below)
+Edit `infrastructure/bootstrap/terraform.tfvars`.
 
----
+| Variable | Description | Example |
+|---|---|---|
+| `aws_region` | AWS region. | `"us-east-1"` |
+| `project_name` | Resource name and page title. | `"my-project"` |
+| `vpc_cidr` | VPC network range. | `"10.0.0.0/16"` |
+| `public_subnet_cidr` | Public subnet range. | `"10.0.1.0/24"` |
+| `availability_zone` | AZ; must match the region. | `"us-east-1a"` |
+| `instance_type` | EC2 size. | `"t2.micro"` |
+| `key_name` | Existing key pair for SSH. | `""` |
+| `full_name` | Name on the web page. | `"Jane Doe"` |
+| `ingress_ports` | Public TCP ports. | `[80]` |
 
-## LinkedIn post draft
+> **Warning:** `[22, 80]` opens SSH and HTTP publicly. Use `[80]` when SSH is not needed.
 
-> Just wrapped up Week 1 of the **HUG Lagos/Ibadan Terraform Challenge** 🚀
->
-> The brief: provision a basic web server on AWS using Infrastructure as Code —
-> custom VPC, public subnet, IGW, route table, a security group scoped to SSH
-> and HTTP, and an EC2 instance bootstrapped to serve a simple Nginx page.
->
-> Instead of one flat `main.tf`, I split the work into three Terraform modules —
-> `vpc`, `security`, and `compute` — so networking, access control, and compute
-> are each independently testable and reusable. The instance's `user_data` is
-> templated with `templatefile()` so the HTML page content comes from Terraform
-> variables rather than being hardcoded into the bootstrap script.
->
-> Small project, but it's a good forcing function to practice the things that
-> matter on real infra: module boundaries, dependency ordering (VPC → subnet →
-> IGW → route table → SG → instance), and keeping secrets/config out of code
-> via variables.
->
-> Repo: [link]
->
-> Thanks to **HUG Lagos** and **HUG Ibadan** for putting this challenge
-> together — looking forward to Week 2.
->
-> #Terraform #IaC #DevOps #AWS #HashiCorp #HUGLagos #HUGIbadan
+## Troubleshooting
 
-(Edit freely to match your voice before posting — swap in the repo link and
-your screenshots.)
+| Problem | Solution |
+|---|---|
+| `AccessDenied` | Run `aws configure` and check S3, EC2, and VPC permissions. |
+| Website does not open | Wait a few minutes and ensure `ingress_ports` contains `80`. |
+| Key pair error | Use a key pair in the selected region or set `key_name = ""`. |
+| Files not found | Run Terraform commands from `infrastructure/bootstrap`. |
+
+## Security
+
+Never commit AWS keys, Terraform state, or secrets. Use least-privilege IAM permissions and destroy unused resources to avoid unnecessary cost.
+
+
+## Screenshots
+
+### VPC
+
+**Showing:** The VPC created by Terraform in the AWS console.
+
+![Created VPC](images/vpc.png)
+
+### EC2 Instance
+
+**Showing:** The Amazon Linux EC2 instance running the web server.
+
+![EC2 instance](images/instance.png)
+
+### Inbound Rules
+
+**Showing:** Security group rules allowing the configured inbound ports.
+
+![Inbound security rules](images/inbound-rule.png)
+
+### Outbound Rules
+
+**Showing:** The security group outbound rule allowing internet access.
+
+![Outbound security rules](images/outbound-rule.png)
+
+### Web Page
+
+**Showing:** The Nginx web page displayed in a browser after deployment.
+
+![Deployed web page](images/webpage.png)
